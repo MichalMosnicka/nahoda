@@ -4,14 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Panelák – Databáze kombinací oken (6×11)</title>
-  <!-- Knihovna SheetJS pro práci s Excel (.xlsx/.xls) i CSV soubory -->
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
       --surface: #1e293b;
       --surface-light: #334155;
-      --building: #374151;
       --building-border: #4b5563;
       --window-off: #111827;
       --window-on: #facc15;
@@ -138,7 +135,7 @@
       background: #334155;
     }
 
-    /* INFO LIŠTA NAD PANELÁKEM */
+    /* POMOCNÁ LIŠTA */
     .sub-bar {
       display: flex;
       justify-content: space-between;
@@ -310,7 +307,7 @@
       <button type="button" class="btn btn-top btn-upload" id="btnUpload">
         Nahrát databázi
       </button>
-      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden />
+      <input type="file" id="fileInput" accept=".txt,text/plain" hidden />
 
       <div class="db-info">
         <input
@@ -366,7 +363,7 @@
     // Stav oken (0 = zhasnuto, 1 = rozsvíceno)
     let windowStates = new Array(TOTAL_WINDOWS).fill(0);
 
-    // Databáze uložených kombinací: pole objektů { id, kombinace, datum }
+    // Databáze uložených kombinací: pole 66znakových řetězců z '0' a '1'
     let database = [];
 
     const windowsGrid = document.getElementById("windowsGrid");
@@ -423,14 +420,14 @@
       statusMessageEl.className = "status-box";
     }
 
-    // Získá aktuální kombinaci jako 66znakový řetězec nul a jedniček
+    // Aktuální kombinace jako 66 znaků '0' a '1' (1 = rozsvíceno, 0 = zhasnuto)
     function getCurrentCombination() {
       return windowStates.join("");
     }
 
     // Kontrola, zda databáze obsahuje stejnou kombinaci
     function hasCombination(combo) {
-      return database.some((item) => item.kombinace === combo);
+      return database.includes(combo);
     }
 
     // Tlačítko TEST
@@ -451,13 +448,7 @@
         return;
       }
 
-      database.push({
-        id: database.length + 1,
-        kombinace: current,
-        rozsviceno: windowStates.reduce((a, b) => a + b, 0),
-        ulozeno: new Date().toLocaleString("cs-CZ")
-      });
-
+      database.push(current);
       updateCounters();
       showStatus("Kombinace byla uložena do databáze", "info");
     });
@@ -469,7 +460,7 @@
       renderGrid();
     });
 
-    // NAHRÁT DATABÁZI (.xlsx, .xls, .csv)
+    // NAHRÁT DATABÁZI (.txt: jeden řádek = 66 znaků '0' a '1')
     document.getElementById("btnUpload").addEventListener("click", () => {
       fileInput.value = "";
       fileInput.click();
@@ -482,56 +473,28 @@
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
-          const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: "array" });
-          const firstSheetName = workbook.SheetNames[0];
-          const worksheet = workbook.Sheets[firstSheetName];
-          const rows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
-
+          const text = String(e.target.result || "");
+          const lines = text.split(/\r?\n/);
           const loaded = [];
+          const seen = new Set();
 
-          rows.forEach((row) => {
-            // 1. Hledáme sloupec "kombinace" (nebo první 66znakový řetězec 0 a 1)
-            let combo = "";
-            if (row.kombinace !== undefined && String(row.kombinace).trim().length === TOTAL_WINDOWS) {
-              combo = String(row.kombinace).trim();
-            } else {
-              // Zkusíme najít libovolný sloupec obsahující 66 znaků '0' a '1'
-              for (const val of Object.values(row)) {
-                const str = String(val).trim();
-                if (/^[01]{66}$/.test(str)) {
-                  combo = str;
-                  break;
-                }
-              }
+          for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line) continue;
+
+            if (!/^[01]{66}$/.test(line)) {
+              showStatus("Neplatný řádek v .txt (každý řádek musí mít 66 znaků 0 a 1)", "red");
+              return;
             }
 
-            // 2. Alternativně pokud je tabulka uložená po jednotlivých oknech O1..O66
-            if (!combo) {
-              const bits = [];
-              for (let i = 1; i <= TOTAL_WINDOWS; i++) {
-                const cell = row[`O${i}`] ?? row[`okno_${i}`];
-                if (cell === 1 || cell === "1") bits.push("1");
-                else if (cell === 0 || cell === "0") bits.push("0");
-              }
-              if (bits.length === TOTAL_WINDOWS) {
-                combo = bits.join("");
-              }
+            if (!seen.has(line)) {
+              seen.add(line);
+              loaded.push(line);
             }
-
-            if (/^[01]{66}$/.test(combo) && !loaded.some((x) => x.kombinace === combo)) {
-              loaded.push({
-                id: loaded.length + 1,
-                kombinace: combo,
-                rozsviceno: combo.split("").filter((c) => c === "1").length,
-                ulozeno: row.ulozeno || new Date().toLocaleString("cs-CZ")
-              });
-            }
-          });
+          }
 
           database = loaded;
 
-          // Nastavení názvu databáze podle názvu nahraného souboru
           const cleanName = file.name.replace(/\.[^/.]+$/, "");
           if (cleanName) {
             dbNameInput.value = cleanName;
@@ -540,42 +503,27 @@
           updateCounters();
           showStatus(`Načteno záznamů: ${database.length}`, "info");
         } catch (err) {
-          showStatus("Chyba při čtení souboru databáze", "red");
+          showStatus("Chyba při čtení souboru .txt", "red");
         }
       };
 
-      reader.readAsArrayBuffer(file);
+      reader.readAsText(file, "utf-8");
     });
 
-    // STÁHNOUT KOPII DATABÁZE (.xlsx)
+    // STÁHNOUT KOPII DATABÁZE (.txt: jeden řádek = jedna kombinace z '0' a '1')
     document.getElementById("btnDownload").addEventListener("click", () => {
-      const exportRows = database.map((item, idx) => {
-        const rowObj = {
-          id: idx + 1,
-          kombinace: item.kombinace,
-          rozsviceno: item.rozsviceno,
-          ulozeno: item.ulozeno
-        };
-        // Přidáme i jednotlivé sloupce O1 až O66 pro přehlednost v tabulkovém procesoru
-        for (let i = 0; i < TOTAL_WINDOWS; i++) {
-          rowObj[`O${i + 1}`] = Number(item.kombinace[i]);
-        }
-        return rowObj;
-      });
+      const content = database.join("\n") + (database.length > 0 ? "\n" : "");
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
 
-      // Pokud je databáze prázdná, vytvoříme alespoň hlavičku tabulky
-      const worksheet =
-        exportRows.length > 0
-          ? XLSX.utils.json_to_sheet(exportRows)
-          : XLSX.utils.aoa_to_sheet([
-              ["id", "kombinace", "rozsviceno", "ulozeno", ...Array.from({ length: TOTAL_WINDOWS }, (_, i) => `O${i + 1}`)]
-            ]);
-
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Kombinace");
-
-      const fileName = (dbNameInput.value.trim() || "databaze_panelak") + ".xlsx";
-      XLSX.writeFile(workbook, fileName);
+      const link = document.createElement("a");
+      const fileName = (dbNameInput.value.trim() || "databaze_panelak") + ".txt";
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
     });
 
     // Inicializace při spuštění
