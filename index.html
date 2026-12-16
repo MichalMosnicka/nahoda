@@ -1,452 +1,585 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Generátor Náhody 4v1 (All-in-One)</title>
-    <style>
-        :root {
-            --primary: #4f46e5;
-            --primary-hover: #4338ca;
-            --bg: #f3f4f6;
-            --card-bg: #ffffff;
-            --text: #1f2937;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Panelák – Databáze kombinací oken (6×11)</title>
+  <!-- Knihovna SheetJS pro práci s Excel (.xlsx/.xls) i CSV soubory -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-light: #334155;
+      --building: #374151;
+      --building-border: #4b5563;
+      --window-off: #111827;
+      --window-on: #facc15;
+      --window-on-glow: rgba(250, 204, 21, 0.55);
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --radius: 12px;
+    }
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
 
-        body {
-            background-color: var(--bg);
-            color: var(--text);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            min-height: 100vh;
-            padding: 20px;
-        }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+    }
 
-        header {
-            margin: 20px 0 30px;
-            text-align: center;
-        }
+    .app-container {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 14px 16px;
+      gap: 10px;
+    }
 
-        h1 {
-            color: var(--primary);
-            margin-bottom: 8px;
-        }
+    /* HORNÍ LIŠTA */
+    .top-bar {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      padding: 10px;
+      border-radius: var(--radius);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
 
-        /* Mřížka kartiček */
-        .grid-container {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 25px;
-            width: 100%;
-            max-width: 950px;
-            margin-bottom: 40px;
-        }
+    .db-info {
+      text-align: center;
+      overflow: hidden;
+      padding: 0 4px;
+    }
 
-        /* Karty */
-        .app-card {
-            background: var(--card-bg);
-            padding: 30px 20px;
-            border-radius: 16px;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            align-items: center;
-            min-height: 350px;
-            border: 1px solid rgba(0, 0, 0, 0.05);
-            perspective: 1000px;
-        }
+    .db-name-input {
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.95rem;
+      font-weight: 700;
+      text-align: center;
+      padding: 2px 4px;
+      user-select: text;
+      transition: border-color 0.15s, background 0.15s;
+    }
 
-        .app-card h2 {
-            font-size: 1.4rem;
-            margin-bottom: 15px;
-            color: #374151;
-        }
+    .db-name-input:focus {
+      outline: none;
+      background: rgba(15, 23, 42, 0.6);
+      border-color: var(--primary);
+    }
 
-        /* Tlačítka */
-        .action-btn {
-            background-color: var(--primary);
-            color: white;
-            border: none;
-            padding: 12px 24px;
-            font-size: 0.95rem;
-            font-weight: bold;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: background 0.2s, transform 0.1s;
-            margin-top: 15px;
-            width: 80%;
-        }
+    .db-count {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
 
-        .action-btn:hover {
-            background-color: var(--primary-hover);
-            transform: translateY(-1px);
-        }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--surface-light);
+      transition: transform 0.08s ease, background 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      line-height: 1.2;
+    }
 
-        .action-btn:active {
-            transform: translateY(1px);
-        }
+    .btn:active {
+      transform: scale(0.96);
+    }
 
-        /* --- Kostka --- */
-        .dice-wrapper {
-            height: 120px;
-            display: flex;
-            align-items: center;
-        }
+    .btn-top {
+      max-width: 108px;
+      font-size: 0.76rem;
+      padding: 9px 8px;
+    }
 
-        .dice {
-            width: 90px;
-            height: 90px;
-            background: white;
-            border: 3px solid #374151;
-            border-radius: 15px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-size: 2.8rem;
-            font-weight: bold;
-            box-shadow: 0 6px 12px rgba(0,0,0,0.1);
-        }
+    .btn-upload {
+      background: #0284c7;
+    }
+    .btn-upload:hover {
+      background: #0369a1;
+    }
 
-        .roll-animation {
-            animation: rollEffect 0.6s ease-out;
-        }
+    .btn-download {
+      background: #475569;
+    }
+    .btn-download:hover {
+      background: #334155;
+    }
 
-        @keyframes rollEffect {
-            0% { transform: scale(1) rotate(0deg); }
-            30% { transform: scale(0.7) rotate(-45deg); }
-            70% { transform: scale(1.2) rotate(400deg); }
-            100% { transform: scale(1) rotate(360deg); }
-        }
+    /* INFO LIŠTA NAD PANELÁKEM */
+    .sub-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding: 0 4px;
+    }
 
-        /* --- Mince --- */
-        .coin-wrapper {
-            height: 120px;
-            display: flex;
-            align-items: center;
-        }
+    .btn-clear {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--text-muted);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
 
-        .coin {
-            width: 100px;
-            height: 100px;
-            border-radius: 50%;
-            background: #2d3748;
-            border: 4px solid #ed8936;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            font-size: 1.15rem;
-            font-weight: bold;
-            color: #ed8936;
-            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
-            transform-style: preserve-3d;
-            transition: background-color 0.3s, border-color 0.3s, color 0.3s;
-        }
+    .btn-clear:hover {
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
 
-        .coin-icon {
-            font-size: 2.5rem;
-            line-height: 1;
-            margin-bottom: 2px;
-        }
+    /* VIZUALIZACE PANELÁKU */
+    .building-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
 
-        .coin-text {
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
+    .roof {
+      width: 92%;
+      max-width: 340px;
+      height: 12px;
+      background: #4b5563;
+      border-radius: 6px 6px 0 0;
+      border-bottom: 2px solid #1f2937;
+    }
 
-        .flip-animation {
-            animation: flipEffect 0.6s cubic-bezier(0.4, 2.3, 0.3, 1);
-        }
+    .building {
+      width: 88%;
+      max-width: 324px;
+      background: linear-gradient(180deg, #374151 0%, #27303f 100%);
+      border: 2px solid var(--building-border);
+      border-top: none;
+      padding: 10px 10px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
 
-        @keyframes flipEffect {
-            0% { transform: translateY(0) rotateX(0); }
-            50% { transform: translateY(-70px) rotateX(360deg) scale(1.2); }
-            100% { transform: translateY(0) rotateX(720deg) scale(1); }
-        }
+    .windows-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      grid-template-rows: repeat(11, 1fr);
+      gap: 6px;
+    }
 
-        /* --- Číslo --- */
-        .number-wrapper {
-            height: 120px;
-            display: flex;
-            align-items: center;
-        }
+    .window-cell {
+      aspect-ratio: 1 / 1.12;
+      background: var(--window-off);
+      border: 2px solid #1f2937;
+      border-radius: 4px;
+      cursor: pointer;
+      position: relative;
+      transition: background-color 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+      padding: 0;
+    }
 
-        .number-display {
-            font-size: 4.5rem;
-            font-weight: 800;
-            color: var(--primary);
-        }
+    /* Rám okna */
+    .window-cell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(to right, transparent 47%, rgba(0, 0, 0, 0.35) 47%, rgba(0, 0, 0, 0.35) 53%, transparent 53%),
+        linear-gradient(to bottom, transparent 47%, rgba(0, 0, 0, 0.35) 47%, rgba(0, 0, 0, 0.35) 53%, transparent 53%);
+      pointer-events: none;
+    }
 
-        .pulse-fast {
-            animation: pulseFastEffect 0.1s infinite alternate;
-        }
+    .window-cell.lit {
+      background: var(--window-on);
+      border-color: #fef08a;
+      box-shadow: 0 0 10px var(--window-on-glow);
+    }
 
-        @keyframes pulseFastEffect {
-            from { transform: scale(0.95); }
-            to { transform: scale(1.05); }
-        }
+    .entrance {
+      height: 22px;
+      width: 44px;
+      margin: 2px auto 0;
+      background: #111827;
+      border: 2px solid #4b5563;
+      border-bottom: none;
+      border-radius: 4px 4px 0 0;
+    }
 
-        /* --- Barva --- */
-        .color-wrapper {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-            height: 120px;
-        }
+    .ground {
+      width: 96%;
+      max-width: 356px;
+      height: 8px;
+      background: #475569;
+      border-radius: 4px;
+    }
 
-        .color-wheel {
-            width: 110px;
-            height: 110px;
-            border-radius: 50%;
-            background: conic-gradient(red, yellow, lime, aqua, blue, magenta, red);
-            cursor: crosshair;
-            border: 3px solid #fff;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
-            transition: transform 0.2s;
-        }
+    /* STAVOVÁ ZPRÁVA */
+    .status-box {
+      min-height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 0.95rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 8px;
+    }
 
-        .color-wheel:hover {
-            transform: scale(1.05);
-        }
+    .status-green {
+      color: var(--success);
+    }
 
-        .color-result {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-        }
+    .status-red {
+      color: var(--danger);
+    }
 
-        .color-preview {
-            width: 60px;
-            height: 60px;
-            border-radius: 12px;
-            border: 2px solid #ddd;
-            box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
-            transition: background-color 0.4s ease;
-        }
+    .status-info {
+      color: #38bdf8;
+    }
 
-        .color-animation {
-            animation: colorChangeEffect 0.5s ease-out;
-        }
+    /* SPODNÍ OVLÁDÁNÍ */
+    .bottom-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
 
-        @keyframes colorChangeEffect {
-            0% { transform: scale(1); }
-            50% { transform: scale(1.2); filter: brightness(1.2); }
-            100% { transform: scale(1); }
-        }
+    .btn-bottom {
+      padding: 15px 16px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border-radius: var(--radius);
+    }
 
-        .color-hex {
-            font-size: 1rem;
-            font-weight: bold;
-            font-family: monospace;
-            background: #f3f4f6;
-            padding: 4px 8px;
-            border-radius: 4px;
-            border: 1px solid #e5e7eb;
-        }
+    .btn-test {
+      background: #334155;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .btn-test:hover {
+      background: #475569;
+    }
 
-        /* Mobilní responzivita */
-        @media (max-width: 768px) {
-            .grid-container {
-                grid-template-columns: 1fr;
-                max-width: 450px;
-            }
-        }
-    </style>
+    .btn-save {
+      background: var(--primary);
+    }
+    .btn-save:hover {
+      background: var(--primary-hover);
+    }
+  </style>
 </head>
 <body>
+  <div class="app-container">
+    <!-- HORNÍ LIŠTA -->
+    <header class="top-bar">
+      <button type="button" class="btn btn-top btn-upload" id="btnUpload">
+        Nahrát databázi
+      </button>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden />
 
-    <header>
-        <h1>Náhoda 🎲</h1>
-        <p>(za jakékoli životní rozhodnutí tvůrce nenese žádnou odpovědnost)</p>
+      <div class="db-info">
+        <input
+          type="text"
+          id="dbNameInput"
+          class="db-name-input"
+          value="databaze_panelak"
+          aria-label="Název databáze"
+        />
+        <div class="db-count" id="dbCount">Záznamů: 0</div>
+      </div>
+
+      <button type="button" class="btn btn-top btn-download" id="btnDownload">
+        Stáhnout kopii databáze
+      </button>
     </header>
 
-    <div class="grid-container">
-        
-        <!-- 1. Kostka -->
-        <div class="app-card">
-            <h2>Hod kostkou</h2>
-            <div class="dice-wrapper">
-                <div id="dice" class="dice">6</div>
-            </div>
-            <button id="dice-btn" class="action-btn" onclick="rollDice()">Hodit kostkou</button>
-        </div>
-
-        <!-- 2. Mince -->
-        <div class="app-card">
-            <h2>hod mincí</h2>
-            <div class="coin-wrapper">
-                <div id="coin" class="coin">
-                    <span class="coin-icon" id="coin-icon">🐧</span>
-                    <span class="coin-text" id="coin-text">OS</span>
-                </div>
-            </div>
-            <button id="coin-btn" class="action-btn" onclick="flipCoin()">Hodit mincí</button>
-        </div>
-
-        <!-- 3. Číslo 1-100 -->
-        <div class="app-card">
-            <h2>Náhodné číslo (1-100)</h2>
-            <div class="number-wrapper">
-                <div id="number" class="number-display">--</div>
-            </div>
-            <button id="number-btn" class="action-btn" onclick="generateNumber()">Generovat číslo</button>
-        </div>
-
-        <!-- 4. Barva a Kolo -->
-        <div class="app-card">
-            <h2>Náhodná barva</h2>
-            <div class="color-wrapper">
-                <div class="color-wheel" onclick="pickColorFromWheel(event)" title="Klikni a vyber barvu z kola"></div>
-                <div class="color-result">
-                    <div id="colorPreview" class="color-preview" style="background-color: #4f46e5;"></div>
-                    <div id="colorHex" class="color-hex">#4F46E5</div>
-                </div>
-            </div>
-            <button class="action-btn" onclick="generateRandomColor()">Generovat barvu</button>
-        </div>
-
+    <!-- POMOCNÁ LIŠTA -->
+    <div class="sub-bar">
+      <span id="litCounter">Rozsvíceno: 0 / 66</span>
+      <button type="button" class="btn-clear" id="btnClear">Zhasnout vše</button>
     </div>
 
-    <!-- Všechny skripty jsou přímo tady dole -->
-    <script>
-        // 1. Kostka
-        function rollDice() {
-            const dice = document.getElementById('dice');
-            const btn = document.getElementById('dice-btn');
-            
-            btn.disabled = true;
-            dice.classList.add('roll-animation');
-            
-            setTimeout(() => {
-                dice.innerText = Math.floor(Math.random() * 6) + 1;
-            }, 300);
+    <!-- VIZUALIZACE PANELÁKU 6x11 -->
+    <main class="building-wrapper">
+      <div class="roof"></div>
+      <div class="building">
+        <div class="windows-grid" id="windowsGrid" aria-label="Okna paneláku 6 sloupců a 11 pater"></div>
+        <div class="entrance" title="Vchod"></div>
+      </div>
+      <div class="ground"></div>
+    </main>
 
-            setTimeout(() => {
-                dice.classList.remove('roll-animation');
-                btn.disabled = false;
-            }, 600);
-        }
+    <!-- VÝSLEDEK TESTU / HLÁŠENÍ -->
+    <div class="status-box" id="statusMessage" role="status" aria-live="polite"></div>
 
-        // 2. Mince
-        function flipCoin() {
-            const coin = document.getElementById('coin');
-            const icon = document.getElementById('coin-icon');
-            const text = document.getElementById('coin-text');
-            const btn = document.getElementById('coin-btn');
-            
-            btn.disabled = true;
-            coin.classList.add('flip-animation');
-            
-            setTimeout(() => {
-                const isLinux = Math.random() < 0.5;
-                
-                if (isLinux) {
-                    icon.innerText = "🐧";
-                    text.innerText = "";
-                    coin.style.backgroundColor = "#2d3748";
-                    coin.style.borderColor = "#ed8936";
-                    coin.style.color = "#ed8936";
-                } else {
-                    icon.innerText = "🪟";
-                    text.innerText = "";
-                    coin.style.backgroundColor = "#0078d4";
-                    coin.style.borderColor = "#005a9e";
-                    coin.style.color = "#ffffff";
+    <!-- SPODNÍ TLAČÍTKA -->
+    <footer class="bottom-bar">
+      <button type="button" class="btn btn-bottom btn-test" id="btnTest">
+        Test
+      </button>
+      <button type="button" class="btn btn-bottom btn-save" id="btnSave">
+        Uložit
+      </button>
+    </footer>
+  </div>
+
+  <script>
+    const COLS = 6;
+    const ROWS = 11;
+    const TOTAL_WINDOWS = COLS * ROWS; // 66 oken
+
+    // Stav oken (0 = zhasnuto, 1 = rozsvíceno)
+    let windowStates = new Array(TOTAL_WINDOWS).fill(0);
+
+    // Databáze uložených kombinací: pole objektů { id, kombinace, datum }
+    let database = [];
+
+    const windowsGrid = document.getElementById("windowsGrid");
+    const dbNameInput = document.getElementById("dbNameInput");
+    const dbCountEl = document.getElementById("dbCount");
+    const litCounterEl = document.getElementById("litCounter");
+    const statusMessageEl = document.getElementById("statusMessage");
+    const fileInput = document.getElementById("fileInput");
+
+    // Vykreslení 6x11 oken (shora dolů: 11. patro až 1. patro)
+    function renderGrid() {
+      windowsGrid.innerHTML = "";
+      for (let i = 0; i < TOTAL_WINDOWS; i++) {
+        const rowFromTop = Math.floor(i / COLS);
+        const floor = ROWS - rowFromTop;
+        const col = (i % COLS) + 1;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "window-cell" + (windowStates[i] === 1 ? " lit" : "");
+        btn.dataset.index = i;
+        btn.ariaLabel = `Patro ${floor}, okno ${col}`;
+        btn.title = `Patro ${floor}, okno ${col}`;
+
+        btn.addEventListener("click", () => toggleWindow(i, btn));
+        windowsGrid.appendChild(btn);
+      }
+      updateCounters();
+    }
+
+    function toggleWindow(index, el) {
+      windowStates[index] = windowStates[index] === 1 ? 0 : 1;
+      el.classList.toggle("lit", windowStates[index] === 1);
+      clearStatus();
+      updateCounters();
+    }
+
+    function updateCounters() {
+      const litCount = windowStates.reduce((acc, v) => acc + v, 0);
+      litCounterEl.textContent = `Rozsvíceno: ${litCount} / ${TOTAL_WINDOWS}`;
+      dbCountEl.textContent = `Záznamů: ${database.length}`;
+    }
+
+    function showStatus(text, type) {
+      statusMessageEl.textContent = text;
+      statusMessageEl.className = "status-box";
+      if (type === "green") statusMessageEl.classList.add("status-green");
+      if (type === "red") statusMessageEl.classList.add("status-red");
+      if (type === "info") statusMessageEl.classList.add("status-info");
+    }
+
+    function clearStatus() {
+      statusMessageEl.textContent = "";
+      statusMessageEl.className = "status-box";
+    }
+
+    // Získá aktuální kombinaci jako 66znakový řetězec nul a jedniček
+    function getCurrentCombination() {
+      return windowStates.join("");
+    }
+
+    // Kontrola, zda databáze obsahuje stejnou kombinaci
+    function hasCombination(combo) {
+      return database.some((item) => item.kombinace === combo);
+    }
+
+    // Tlačítko TEST
+    document.getElementById("btnTest").addEventListener("click", () => {
+      const current = getCurrentCombination();
+      if (hasCombination(current)) {
+        showStatus("databáze obsahuje stejnou kombinaci", "red");
+      } else {
+        showStatus("kombinace zatím není v databázi", "green");
+      }
+    });
+
+    // Tlačítko ULOŽIT
+    document.getElementById("btnSave").addEventListener("click", () => {
+      const current = getCurrentCombination();
+      if (hasCombination(current)) {
+        showStatus("databáze obsahuje stejnou kombinaci", "red");
+        return;
+      }
+
+      database.push({
+        id: database.length + 1,
+        kombinace: current,
+        rozsviceno: windowStates.reduce((a, b) => a + b, 0),
+        ulozeno: new Date().toLocaleString("cs-CZ")
+      });
+
+      updateCounters();
+      showStatus("Kombinace byla uložena do databáze", "info");
+    });
+
+    // Zhasnout všechna okna
+    document.getElementById("btnClear").addEventListener("click", () => {
+      windowStates.fill(0);
+      clearStatus();
+      renderGrid();
+    });
+
+    // NAHRÁT DATABÁZI (.xlsx, .xls, .csv)
+    document.getElementById("btnUpload").addEventListener("click", () => {
+      fileInput.value = "";
+      fileInput.click();
+    });
+
+    fileInput.addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: "array" });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const rows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+
+          const loaded = [];
+
+          rows.forEach((row) => {
+            // 1. Hledáme sloupec "kombinace" (nebo první 66znakový řetězec 0 a 1)
+            let combo = "";
+            if (row.kombinace !== undefined && String(row.kombinace).trim().length === TOTAL_WINDOWS) {
+              combo = String(row.kombinace).trim();
+            } else {
+              // Zkusíme najít libovolný sloupec obsahující 66 znaků '0' a '1'
+              for (const val of Object.values(row)) {
+                const str = String(val).trim();
+                if (/^[01]{66}$/.test(str)) {
+                  combo = str;
+                  break;
                 }
-            }, 300);
-
-            setTimeout(() => {
-                coin.classList.remove('flip-animation');
-                btn.disabled = false;
-            }, 600);
-        }
-
-        // 3. Číslo
-        function generateNumber() {
-            const numberEl = document.getElementById('number');
-            const btn = document.getElementById('number-btn');
-            
-            btn.disabled = true;
-            numberEl.classList.add('pulse-fast');
-            
-            let duration = 1200;
-            let speed = 50;
-            let elapsed = 0;
-
-            const interval = setInterval(() => {
-                numberEl.innerText = Math.floor(Math.random() * 100) + 1;
-                elapsed += speed;
-                
-                if (elapsed >= duration) {
-                    clearInterval(interval);
-                    numberEl.innerText = Math.floor(Math.random() * 100) + 1;
-                    numberEl.classList.remove('pulse-fast');
-                    btn.disabled = false;
-                }
-            }, speed);
-        }
-
-        // 4. Barva
-        function updateColor(hex) {
-            const preview = document.getElementById('colorPreview');
-            const hexText = document.getElementById('colorHex');
-            
-            preview.style.backgroundColor = hex;
-            hexText.innerText = hex.toUpperCase();
-            
-            preview.classList.add('color-animation');
-            setTimeout(() => {
-                preview.classList.remove('color-animation');
-            }, 500);
-        }
-
-        function generateRandomColor() {
-            const chars = '0123456789abcdef';
-            let hex = '#';
-            for (let i = 0; i < 6; i++) {
-                hex += chars[Math.floor(Math.random() * 16)];
+              }
             }
-            updateColor(hex);
-        }
 
-        function pickColorFromWheel(event) {
-            const wheel = event.target;
-            const rect = wheel.getBoundingClientRect();
-            const centerX = rect.width / 2;
-            const centerY = rect.height / 2;
-            const x = event.clientX - rect.left - centerX;
-            const y = event.clientY - rect.top - centerY;
-            
-            let angle = Math.atan2(y, x) * (180 / Math.PI);
-            if (angle < 0) angle += 360;
+            // 2. Alternativně pokud je tabulka uložená po jednotlivých oknech O1..O66
+            if (!combo) {
+              const bits = [];
+              for (let i = 1; i <= TOTAL_WINDOWS; i++) {
+                const cell = row[`O${i}`] ?? row[`okno_${i}`];
+                if (cell === 1 || cell === "1") bits.push("1");
+                else if (cell === 0 || cell === "0") bits.push("0");
+              }
+              if (bits.length === TOTAL_WINDOWS) {
+                combo = bits.join("");
+              }
+            }
 
-            const hue = Math.round(angle);
-            const hexColor = hslToHex(hue, 100, 50);
-            updateColor(hexColor);
-        }
+            if (/^[01]{66}$/.test(combo) && !loaded.some((x) => x.kombinace === combo)) {
+              loaded.push({
+                id: loaded.length + 1,
+                kombinace: combo,
+                rozsviceno: combo.split("").filter((c) => c === "1").length,
+                ulozeno: row.ulozeno || new Date().toLocaleString("cs-CZ")
+              });
+            }
+          });
 
-        function hslToHex(h, s, l) {
-            l /= 100;
-            const a = s * Math.min(l, 1 - l) / 100;
-            const f = n => {
-                const k = (n + h / 30) % 12;
-                const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
-                return Math.round(255 * color).toString(16).padStart(2, '0');
-            };
-            return `#${f(0)}${f(8)}${f(4)}`;
+          database = loaded;
+
+          // Nastavení názvu databáze podle názvu nahraného souboru
+          const cleanName = file.name.replace(/\.[^/.]+$/, "");
+          if (cleanName) {
+            dbNameInput.value = cleanName;
+          }
+
+          updateCounters();
+          showStatus(`Načteno záznamů: ${database.length}`, "info");
+        } catch (err) {
+          showStatus("Chyba při čtení souboru databáze", "red");
         }
-    </script>
+      };
+
+      reader.readAsArrayBuffer(file);
+    });
+
+    // STÁHNOUT KOPII DATABÁZE (.xlsx)
+    document.getElementById("btnDownload").addEventListener("click", () => {
+      const exportRows = database.map((item, idx) => {
+        const rowObj = {
+          id: idx + 1,
+          kombinace: item.kombinace,
+          rozsviceno: item.rozsviceno,
+          ulozeno: item.ulozeno
+        };
+        // Přidáme i jednotlivé sloupce O1 až O66 pro přehlednost v tabulkovém procesoru
+        for (let i = 0; i < TOTAL_WINDOWS; i++) {
+          rowObj[`O${i + 1}`] = Number(item.kombinace[i]);
+        }
+        return rowObj;
+      });
+
+      // Pokud je databáze prázdná, vytvoříme alespoň hlavičku tabulky
+      const worksheet =
+        exportRows.length > 0
+          ? XLSX.utils.json_to_sheet(exportRows)
+          : XLSX.utils.aoa_to_sheet([
+              ["id", "kombinace", "rozsviceno", "ulozeno", ...Array.from({ length: TOTAL_WINDOWS }, (_, i) => `O${i + 1}`)]
+            ]);
+
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Kombinace");
+
+      const fileName = (dbNameInput.value.trim() || "databaze_panelak") + ".xlsx";
+      XLSX.writeFile(workbook, fileName);
+    });
+
+    // Inicializace při spuštění
+    renderGrid();
+  </script>
 </body>
 </html>
